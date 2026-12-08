@@ -93,6 +93,7 @@ Docker-based build and test workflow using the `scritical/private-dev` image wit
 | `INTEL_CONFIG` | string | `""` | Path to Intel configuration file (from repository root) |
 | `BUILD_SCRIPT` | string | `.github/build.sh` | Path to build script. Empty string skips this step |
 | `TEST_SCRIPT` | string | `.github/test.sh` | Path to test script. Empty string skips this step |
+| `DVC_TARGETS` | string | `""` | Space-separated DVC targets to pull; empty pulls everything. Needs `USE_DVC` |
 
 **Required Secrets:**
 | Name | Description |
@@ -117,6 +118,7 @@ Jobs: `build-cuda` (CPU runner) and `test-gpu` (GPU runner, `needs: build-cuda`)
 | `BUILD_ARTIFACT` | string | n/a | Packed build written by the build script, relative to the repository root |
 | `DOCKER_TAG` | string | `u24-llvm-ompi-latest` | Tag of `scritical/private-dev` image to build and test inside |
 | `USE_DVC` | boolean | `false` | Enables DVC to pull reference data for the test job only |
+| `DVC_TARGETS` | string | `""` | Space-separated DVC targets to pull for the test job; empty pulls everything. Needs `USE_DVC` |
 | `BUILD_TIMEOUT` | number | `120` | Runtime allowed for the build job, in minutes |
 | `TEST_TIMEOUT` | number | `120` | Runtime allowed for the test job, in minutes |
 
