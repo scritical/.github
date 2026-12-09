@@ -6,7 +6,10 @@ inputs:
   BW_ACCESS_TOKEN:
     description: Bitwarden machine account access token
     required: true
-
+  DVC_TARGETS:
+    description: Space-separated DVC targets to pull; empty pulls everything.
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -49,6 +52,9 @@ runs:
 
     - name: Pull files
       shell: bash
+      env:
+        DVC_TARGETS: ${{ inputs.DVC_TARGETS }}
       run: |
-        dvc pull
+        # Unquoted on purpose: a space-separated list of targets; empty pulls everything.
+        dvc pull $DVC_TARGETS
 
