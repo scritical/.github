@@ -12,10 +12,14 @@ jobs:
     steps:
       - name: Check branch name for main
         if: github.base_ref == 'main'
+        # The branch names reach the script through the environment: an expression in the script would run as shell
+        # code, and a branch name can hold $, `, ( and ;.
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+          BASE_BRANCH: ${{ github.base_ref }}
         run: |
-          BRANCH_NAME="${{ github.head_ref }}"
           echo "Source branch: $BRANCH_NAME"
-          echo "Target branch: ${{ github.base_ref }}"
+          echo "Target branch: $BASE_BRANCH"
 
           if [[ $BRANCH_NAME == hotfix-* ]] || [[ $BRANCH_NAME == feature-* ]] || [[ $BRANCH_NAME == bugfix-* ]] || [[ $BRANCH_NAME == doc-* ]]; then
             echo "Branch name is valid"
@@ -28,10 +32,14 @@ jobs:
 
       - name: Check branch name for client branches
         if: startsWith(github.base_ref, 'client-')
+        # The branch names reach the script through the environment: an expression in the script would run as shell
+        # code, and a branch name can hold $, `, ( and ;.
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+          BASE_BRANCH: ${{ github.base_ref }}
         run: |
-          BRANCH_NAME="${{ github.head_ref }}"
           echo "Source branch: $BRANCH_NAME"
-          echo "Target branch: ${{ github.base_ref }}"
+          echo "Target branch: $BASE_BRANCH"
 
           if [[ $BRANCH_NAME == feature-* ]] || [[ $BRANCH_NAME == bugfix-* ]] || [[ $BRANCH_NAME == hotfix-* ]] || [[ $BRANCH_NAME == doc-* ]] || [[ $BRANCH_NAME == main ]]; then
             echo "Branch name is valid"
