@@ -17,8 +17,10 @@ jobs:
     steps:
       - name: Parse PR title for version bump
         id: parse
+        # The title reaches the script through the environment: an expression in the script would run as shell code.
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
         run: |
-          TITLE="${{ github.event.pull_request.title }}"
           echo "PR Title: $TITLE"
 
           shopt -s nocasematch
