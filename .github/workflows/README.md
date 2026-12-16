@@ -296,7 +296,9 @@ GitHub counts a modified line as one addition and one deletion, so its totals ar
 | `DOCS_REGEX` | string | `""` | Python regex. A changed file whose path matches it counts as a docs file, even if it also matches `TEST_REGEX`. Empty uses `DEFAULT_DOCS_REGEX` in `pr_line_stats.py`, which matches `doc` and `docs` directories and `*.md` and `*.rst` files |
 | `TIMEOUT` | number | `10` | Runtime allowed for the job, in minutes |
 
-The job needs `pull-requests: write` to post the comment. Call it on `pull_request` events:
+The job needs `pull-requests: write` to post the comment.
+Dependabot and fork PRs get a read-only token, so on those the job skips the comment and the table is only in the job summary.
+Call it on `pull_request` events:
 
 ```yaml
 on:

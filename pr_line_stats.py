@@ -55,8 +55,13 @@ def parse_report(text: str) -> dict:
     -------
     dict
         The parsed report, or an empty dict when cloc printed "Nothing to count." or nothing at all.
+
+    Raises
+    ------
+    json.JSONDecodeError
+        If cloc printed anything else, such as a warning ahead of the JSON.
     """
-    return json.loads(text) if text.lstrip().startswith("{") else {}
+    return {} if text.strip() in ("", "Nothing to count.") else json.loads(text)
 
 
 def classify_path(path: str, test_pattern: re.Pattern[str], docs_pattern: re.Pattern[str]) -> str:
@@ -108,6 +113,25 @@ def tally_changes(report: dict, test_pattern: re.Pattern[str], docs_pattern: re.
             for line_type in LINE_TYPES:
                 tally[ROW_LABELS[(group, line_type)]][change_type] += counts.get(line_type, 0)
     return tally
+
+
+def code_span(text: str) -> str:
+    """Return *text* as a Markdown code span, even when it contains backticks.
+
+    Parameters
+    ----------
+    text : str
+        Text to show as code.
+
+    Returns
+    -------
+    str
+        *text* between backtick runs one longer than its longest run of backticks.
+    """
+    fence = "`" * (max((len(run) for run in re.findall("`+", text)), default=0) + 1)
+    # Markdown strips one space from each end of a code span, so a padded span can start or end with a backtick.
+    padding = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{padding}{text}{padding}{fence}"
 
 
 def format_row(label: str, counts: dict[str, int]) -> str:
@@ -163,8 +187,8 @@ def render_markdown(tally: Tally, base: str, head: str, test_regex: str, docs_re
         f"<sub>Counted by [cloc](https://github.com/AlDanial/cloc) from `{base[:10]}` (merge base) to "
         f"`{head[:10]}`. Blank lines and files in languages cloc does not know are not counted. "
         "GitHub counts a modified line as one addition and one deletion. "
-        f"Docs files are paths that match `{docs_regex}`, and the Docs row holds both their code and comment "
-        f"lines. Test files are other paths that match `{test_regex}`.</sub>",
+        f"Docs files are paths that match {code_span(docs_regex)}, and the Docs row holds both their code and comment "
+        f"lines. Test files are other paths that match {code_span(test_regex)}.</sub>",
     ]
     return "\n".join(lines) + "\n"
 

@@ -28,7 +28,7 @@ jobs:
       pull-requests: write
     # A newer push replaces the comment anyway, so an older run still in progress is cancelled.
     concurrency:
-      group: pr-line-stats-${{ github.event.pull_request.number }}
+      group: pr-line-stats-${{ github.workflow }}-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     defaults:
       run:
@@ -46,6 +46,8 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: scritical/.github
+          # The script version that matches this workflow's version, for callers that pin it.
+          ref: ${{ job.workflow_sha }}
           path: .org-dotgithub
           fetch-depth: 1
 
@@ -68,7 +70,8 @@ jobs:
           if [[ "${merge_base}" == "${HEAD_SHA}" ]]; then
             : > "${report}"
           else
-            cloc --git-diff-rel --by-file --json --quiet "${merge_base}" "${HEAD_SHA}" > "${report}"
+            # --diff-timeout 0 stops cloc silently skipping large files, such as regenerated Tapenade files.
+            cloc --git-diff-rel --by-file --json --quiet --diff-timeout 0 "${merge_base}" "${HEAD_SHA}" > "${report}"
           fi
           python3 ../.org-dotgithub/pr_line_stats.py "${report}" \
             --base "${merge_base}" --head "${HEAD_SHA}" --test-regex "${TEST_REGEX}" --docs-regex "${DOCS_REGEX}" \
@@ -77,6 +80,8 @@ jobs:
 
       # Posts one comment per PR and edits it in place on every later run, so it always shows the latest push.
       - name: Post or update PR comment
+        # Dependabot and fork PRs get a read-only token, so they would fail here. The job summary still has the table.
+        if: github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
         uses: marocchino/sticky-pull-request-comment@v2
         with:
           header: pr-line-stats
