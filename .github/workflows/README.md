@@ -290,11 +290,11 @@ They leave out blank lines and files in languages cloc does not know.
 GitHub counts a modified line as one addition and one deletion, so its totals are the added plus modified lines and the removed plus modified lines.
 `pr_line_stats.py` at the root of this repository builds the table from the cloc report.
 
-| Name | Type | Default | Description |
-| :--- | :--- | :------ | :---------- |
-| `TEST_REGEX` | string | `""` | Python regex. A changed file whose path matches it counts as a test file. Empty uses `DEFAULT_TEST_REGEX` in `pr_line_stats.py`, which matches `test`, `tests` and `*_tests` directories, `test_*` files and `*_test.*` files |
-| `DOCS_REGEX` | string | `""` | Python regex. A changed file whose path matches it counts as a docs file, even if it also matches `TEST_REGEX`. Empty uses `DEFAULT_DOCS_REGEX` in `pr_line_stats.py`, which matches `doc` and `docs` directories and `*.md` and `*.rst` files |
-| `TIMEOUT` | number | `10` | Runtime allowed for the job, in minutes |
+| Name         | Type   | Default | Description                                                                                                                                                                                                                                    |
+| :----------- | :----- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TEST_REGEX` | string | `""`    | Python regex. A changed file whose path matches it counts as a test file. Empty uses `DEFAULT_TEST_REGEX` in `pr_line_stats.py`, which matches `test`, `tests` and `*_tests` directories, `test_*` files and `*_test.*` files                  |
+| `DOCS_REGEX` | string | `""`    | Python regex. A changed file whose path matches it counts as a docs file, even if it also matches `TEST_REGEX`. Empty uses `DEFAULT_DOCS_REGEX` in `pr_line_stats.py`, which matches `doc` and `docs` directories and `*.md` and `*.rst` files |
+| `TIMEOUT`    | number | `10`    | Runtime allowed for the job, in minutes                                                                                                                                                                                                        |
 
 The job needs `pull-requests: write` to post the comment.
 Dependabot and fork PRs get a read-only token, so on those the job skips the comment and the table is only in the job summary.
