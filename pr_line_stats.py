@@ -176,8 +176,8 @@ def code_span(text: str) -> str:
     return f"{fence}{padding}{text}{padding}{fence}"
 
 
-def format_row(label: str, counts: dict[str, int]) -> str:
-    """Format one Markdown table row of added, modified, removed and net line counts.
+def row_cells(label: str, counts: dict[str, int]) -> list[str]:
+    """Return the cells of one table row: the label, then the added, modified, removed and net line counts.
 
     Parameters
     ----------
@@ -188,12 +188,34 @@ def format_row(label: str, counts: dict[str, int]) -> str:
 
     Returns
     -------
-    str
-        The Markdown table row.
+    list[str]
+        The cell texts.
     """
     net = counts["added"] - counts["removed"]
-    cells = [f"+{counts['added']}", str(counts["modified"]), f"-{counts['removed']}", f"{net:+d}"]
-    return f"| {label} | " + " | ".join(cells) + " |"
+    return [label, f"+{counts['added']}", str(counts["modified"]), f"-{counts['removed']}", f"{net:+d}"]
+
+
+def format_table(rows: list[list[str]]) -> list[str]:
+    """Format a Markdown table with its columns padded to line up in the raw text.
+
+    Parameters
+    ----------
+    rows : list[list[str]]
+        Cells of the header row, then of each body row. The first column is left-aligned and the rest right-aligned.
+
+    Returns
+    -------
+    list[str]
+        The table lines, with the alignment row after the header.
+    """
+    # Three characters is the narrowest alignment cell, ":--" or "--:".
+    widths = [max(3, *(len(row[column]) for row in rows)) for column in range(len(rows[0]))]
+    alignment = [":" + "-" * (widths[0] - 1)] + ["-" * (width - 1) + ":" for width in widths[1:]]
+    padded = [
+        [row[0].ljust(widths[0])] + [cell.rjust(width) for cell, width in zip(row[1:], widths[1:], strict=True)]
+        for row in rows
+    ]
+    return ["| " + " | ".join(cells) + " |" for cells in [padded[0], alignment, *padded[1:]]]
 
 
 def render_markdown(tally: Tally, base: str, head: str, test_regex: str, docs_regex: str) -> str:
@@ -221,10 +243,13 @@ def render_markdown(tally: Tally, base: str, head: str, test_regex: str, docs_re
     lines = [
         "### Line changes by type",
         "",
-        "| | Added | Modified | Removed | Net |",
-        "| :-- | --: | --: | --: | --: |",
-        *(format_row(label, counts) for label, counts in tally.items()),
-        format_row("**Total**", total),
+        *format_table(
+            [
+                ["", "Added", "Modified", "Removed", "Net"],
+                *(row_cells(label, counts) for label, counts in tally.items()),
+                row_cells("**Total**", total),
+            ]
+        ),
         "",
         f"<sub>Counted by [cloc](https://github.com/AlDanial/cloc) from `{base[:10]}` (merge base) to "
         f"`{head[:10]}`. Blank lines and files in languages cloc does not know are not counted. "
@@ -240,8 +265,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Summarise the line changes of a pull request as a Markdown table.")
     parser.add_argument("--base", required=True, help="Commit of the base branch; the diff starts from its merge base")
     parser.add_argument("--head", required=True, help="Commit the diff ends at")
-    parser.add_argument("--test-regex", default="", help="Paths that match are test files. Empty uses the default")
-    parser.add_argument("--docs-regex", default="", help="Paths that match are docs files. Empty uses the default")
+    parser.add_argument(
+        "--test-regex",
+        default="",
+        help="Python regex; changed files whose paths match it, and not the docs regex, are test files. "
+        f"Empty or omitted uses '{DEFAULT_TEST_REGEX}', which matches test, tests and *_tests directories, test_* files "
+        "and *_test.* files",
+    )
+    parser.add_argument(
+        "--docs-regex",
+        default="",
+        help="Python regex; changed files whose paths match it are docs files, even if they also match the test regex. "
+        f"Empty or omitted uses '{DEFAULT_DOCS_REGEX}', which matches doc and docs directories and *.md and *.rst files",
+    )
     args = parser.parse_args()
 
     test_regex = args.test_regex if len(args.test_regex) > 0 else DEFAULT_TEST_REGEX

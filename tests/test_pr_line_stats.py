@@ -50,6 +50,12 @@ def diverged_repo(tmp_path: pathlib.Path) -> dict[str, str]:
     return {"repo": str(tmp_path), "root": root, "feature": feature, "main": main}
 
 
+def table_cells(markdown: str) -> dict[str, list[str]]:
+    """Return the stripped cells of each table row of *markdown*, keyed by the row's label."""
+    rows = [line.strip("|").split("|") for line in markdown.splitlines() if line.startswith("|")]
+    return {cells[0].strip(): [cell.strip() for cell in cells[1:]] for cells in rows}
+
+
 def run_script(repo: str, base: str, head: str) -> str:
     """Run pr_line_stats.py in *repo* the way the workflow does and return the Markdown it prints."""
     command = [sys.executable, str(SCRIPT), "--base", base, "--head", head]
@@ -64,15 +70,16 @@ def test_counts_from_merge_base(diverged_repo: dict[str, str]) -> None:
     then only the feature branch's lines are counted, and the footnote names the merge base.
     """
     markdown = run_script(diverged_repo["repo"], diverged_repo["main"], diverged_repo["feature"])
-    assert "| Test code | +2 | 0 | -0 | +2 |" in markdown
-    assert "| Source code | +0 | 0 | -0 | +0 |" in markdown
+    rows = table_cells(markdown)
+    assert rows["Test code"] == ["+2", "0", "-0", "+2"]
+    assert rows["Source code"] == ["+0", "0", "-0", "+0"]
     assert f"from `{diverged_repo['root'][:10]}` (merge base)" in markdown
 
 
 def test_no_changes(diverged_repo: dict[str, str]) -> None:
     """Assert that a head that is already in the base branch gives a table of zeros without running cloc."""
     markdown = run_script(diverged_repo["repo"], diverged_repo["main"], diverged_repo["root"])
-    assert "| **Total** | +0 | 0 | -0 | +0 |" in markdown
+    assert table_cells(markdown)["**Total**"] == ["+0", "0", "-0", "+0"]
 
 
 @pytest.mark.parametrize(
@@ -137,7 +144,17 @@ def test_total_row() -> None:
     }
     tally = pr_line_stats.tally_changes(report, TEST_PATTERN, DOCS_PATTERN)
     markdown = pr_line_stats.render_markdown(tally, "a" * 40, "b" * 40, "t", "d")
-    assert "| **Total** | +2 | 0 | -5 | -3 |" in markdown
+    assert table_cells(markdown)["**Total**"] == ["+2", "0", "-5", "-3"]
+
+
+def test_table_columns_aligned() -> None:
+    """Assert that every line of the rendered table has its column separators at the same positions."""
+    report = {"added": {"src/a.py": {"code": 12345, "comment": 7}}, "removed": {"doc/a.md": {"code": 3, "comment": 0}}}
+    tally = pr_line_stats.tally_changes(report, TEST_PATTERN, DOCS_PATTERN)
+    markdown = pr_line_stats.render_markdown(tally, "a" * 40, "b" * 40, "t", "d")
+    table = [line for line in markdown.splitlines() if line.startswith("|")]
+    separator_positions = {tuple(match.start() for match in re.finditer(r"\|", line)) for line in table}
+    assert len(separator_positions) == 1
 
 
 @pytest.mark.parametrize(
