@@ -62,19 +62,8 @@ jobs:
           DOCS_REGEX: ${{ inputs.DOCS_REGEX }}
         run: |
           set -euo pipefail
-          # Compare against the merge base, like the GitHub "Files changed" tab, so commits that landed on the
-          # base branch after the PR branched off are not counted.
-          merge_base="$(git merge-base "${BASE_SHA}" "${HEAD_SHA}")"
-          report="${RUNNER_TEMP}/cloc.json"
-          # cloc fails when both commits are the same, which happens for a PR with no changes.
-          if [[ "${merge_base}" == "${HEAD_SHA}" ]]; then
-            : > "${report}"
-          else
-            # --diff-timeout 0 stops cloc silently skipping large files, such as regenerated Tapenade files.
-            cloc --git-diff-rel --by-file --json --quiet --diff-timeout 0 "${merge_base}" "${HEAD_SHA}" > "${report}"
-          fi
-          python3 ../.org-dotgithub/pr_line_stats.py "${report}" \
-            --base "${merge_base}" --head "${HEAD_SHA}" --test-regex "${TEST_REGEX}" --docs-regex "${DOCS_REGEX}" \
+          python3 ../.org-dotgithub/pr_line_stats.py \
+            --base "${BASE_SHA}" --head "${HEAD_SHA}" --test-regex "${TEST_REGEX}" --docs-regex "${DOCS_REGEX}" \
             > "${RUNNER_TEMP}/line-stats.md"
           cat "${RUNNER_TEMP}/line-stats.md" >> "${GITHUB_STEP_SUMMARY}"
 

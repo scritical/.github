@@ -5,7 +5,11 @@ from __future__ import annotations
 
 # Standard Python modules
 import json
+import pathlib
 import re
+import shutil
+import subprocess
+import sys
 
 # External modules
 import pytest
@@ -15,6 +19,60 @@ import pr_line_stats
 
 TEST_PATTERN = re.compile(pr_line_stats.DEFAULT_TEST_REGEX)
 DOCS_PATTERN = re.compile(pr_line_stats.DEFAULT_DOCS_REGEX)
+SCRIPT = pathlib.Path(pr_line_stats.__file__)
+needs_cloc = pytest.mark.skipif(shutil.which("cloc") is None, reason="cloc is not installed")
+
+
+def git(repo: pathlib.Path, *args: str) -> str:
+    """Run git in *repo* with a fixed identity and return its stdout."""
+    command = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", *args]
+    return subprocess.run(command, cwd=repo, stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
+
+
+def commit_file(repo: pathlib.Path, path: str, text: str) -> str:
+    """Write *text* to *path* in *repo*, commit it and return the new commit's SHA."""
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).write_text(text)
+    git(repo, "add", path)
+    git(repo, "commit", "-q", "-m", path)
+    return git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def diverged_repo(tmp_path: pathlib.Path) -> dict[str, str]:
+    """Make a repository where a feature branch adds a test file and main later adds a source file."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    root = commit_file(tmp_path, "src/a.py", "x = 1\n")
+    git(tmp_path, "checkout", "-q", "-b", "feature")
+    feature = commit_file(tmp_path, "tests/test_a.py", "def test_x():\n    assert True\n")
+    git(tmp_path, "checkout", "-q", "main")
+    main = commit_file(tmp_path, "src/b.py", "y = 2\nz = 3\n")
+    return {"repo": str(tmp_path), "root": root, "feature": feature, "main": main}
+
+
+def run_script(repo: str, base: str, head: str) -> str:
+    """Run pr_line_stats.py in *repo* the way the workflow does and return the Markdown it prints."""
+    command = [sys.executable, str(SCRIPT), "--base", base, "--head", head]
+    return subprocess.run(command, cwd=repo, stdout=subprocess.PIPE, text=True, check=True).stdout
+
+
+@needs_cloc
+def test_counts_from_merge_base(diverged_repo: dict[str, str]) -> None:
+    """
+    Given a feature branch and a main branch that both moved on after the branch point,
+    when the script counts the feature branch against main,
+    then only the feature branch's lines are counted, and the footnote names the merge base.
+    """
+    markdown = run_script(diverged_repo["repo"], diverged_repo["main"], diverged_repo["feature"])
+    assert "| Test code | +2 | 0 | -0 | +2 |" in markdown
+    assert "| Source code | +0 | 0 | -0 | +0 |" in markdown
+    assert f"from `{diverged_repo['root'][:10]}` (merge base)" in markdown
+
+
+def test_no_changes(diverged_repo: dict[str, str]) -> None:
+    """Assert that a head that is already in the base branch gives a table of zeros without running cloc."""
+    markdown = run_script(diverged_repo["repo"], diverged_repo["main"], diverged_repo["root"])
+    assert "| **Total** | +0 | 0 | -0 | +0 |" in markdown
 
 
 @pytest.mark.parametrize(

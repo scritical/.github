@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Summarise a cloc diff report as a Markdown table of line changes.
+"""Summarise the line changes of a pull request as a Markdown table.
 
-Reads the JSON written by ``cloc --git-diff-rel --by-file --json BASE HEAD`` and
-splits the added, modified and removed lines of each changed file into source,
+Runs ``cloc --git-diff-rel --by-file --json`` from the merge base of BASE and HEAD
+to HEAD, in the git repository of the working directory, and splits the added, modified and removed lines of each changed file into source,
 test and docs files. Source and test lines are further split into code and
 comment lines. Docs lines are not, because cloc's code/comment split of prose
 formats such as reStructuredText and Markdown is not meaningful. Blank lines
@@ -12,7 +12,7 @@ Examples
 --------
 From the command line::
 
-        python pr_line_stats.py cloc.json --base abc123 --head def456 > stats.md
+        python pr_line_stats.py --base abc123 --head def456 > stats.md
 
 """
 
@@ -22,8 +22,8 @@ from __future__ import annotations
 # Standard Python modules
 import argparse
 import json
-from pathlib import Path
 import re
+import subprocess
 import sys
 
 DEFAULT_TEST_REGEX = r"(^|/)([^/]*_)?tests?/|(^|/)test_[^/]*$|_test\.[^/]+$"
@@ -41,6 +41,48 @@ ROW_LABELS = {
 }
 
 Tally = dict[str, dict[str, int]]
+
+
+def find_merge_base(base: str, head: str) -> str:
+    """Return the commit the PR branched off, so commits that landed on the base branch later are not counted.
+
+    Parameters
+    ----------
+    base : str
+        Commit of the base branch.
+    head : str
+        Head commit of the pull request.
+
+    Returns
+    -------
+    str
+        SHA of the merge base, which the GitHub "Files changed" tab also diffs from.
+    """
+    git = subprocess.run(["git", "merge-base", base, head], stdout=subprocess.PIPE, text=True, check=True)
+    return git.stdout.strip()
+
+
+def run_cloc(base: str, head: str) -> str:
+    """Return the JSON report of the line changes cloc counts from *base* to *head*.
+
+    Parameters
+    ----------
+    base : str
+        Commit the changes are measured from.
+    head : str
+        Commit the changes are measured to.
+
+    Returns
+    -------
+    str
+        Everything cloc printed to stdout, or an empty string when the two commits are the same.
+    """
+    # cloc fails when both commits are the same, which happens for a PR with no changes.
+    if base == head:
+        return ""
+    # --diff-timeout 0 stops cloc silently skipping large files, such as regenerated Tapenade files.
+    command = ["cloc", "--git-diff-rel", "--by-file", "--json", "--quiet", "--diff-timeout", "0", base, head]
+    return subprocess.run(command, stdout=subprocess.PIPE, text=True, check=True).stdout
 
 
 def parse_report(text: str) -> dict:
@@ -194,10 +236,9 @@ def render_markdown(tally: Tally, base: str, head: str, test_regex: str, docs_re
 
 
 def main() -> None:
-    """Read a cloc diff report and print the Markdown summary to stdout."""
-    parser = argparse.ArgumentParser(description="Summarise a cloc diff report as a Markdown table of line changes.")
-    parser.add_argument("report", type=Path, help="JSON from cloc --git-diff-rel --by-file --json")
-    parser.add_argument("--base", required=True, help="Commit the diff starts from")
+    """Count the line changes of a pull request with cloc and print the Markdown summary to stdout."""
+    parser = argparse.ArgumentParser(description="Summarise the line changes of a pull request as a Markdown table.")
+    parser.add_argument("--base", required=True, help="Commit of the base branch; the diff starts from its merge base")
     parser.add_argument("--head", required=True, help="Commit the diff ends at")
     parser.add_argument("--test-regex", default="", help="Paths that match are test files. Empty uses the default")
     parser.add_argument("--docs-regex", default="", help="Paths that match are docs files. Empty uses the default")
@@ -205,9 +246,10 @@ def main() -> None:
 
     test_regex = args.test_regex if len(args.test_regex) > 0 else DEFAULT_TEST_REGEX
     docs_regex = args.docs_regex if len(args.docs_regex) > 0 else DEFAULT_DOCS_REGEX
-    report = parse_report(args.report.read_text())
+    merge_base = find_merge_base(args.base, args.head)
+    report = parse_report(run_cloc(merge_base, args.head))
     tally = tally_changes(report, re.compile(test_regex), re.compile(docs_regex))
-    sys.stdout.write(render_markdown(tally, args.base, args.head, test_regex, docs_regex))
+    sys.stdout.write(render_markdown(tally, merge_base, args.head, test_regex, docs_regex))
 
 
 if __name__ == "__main__":

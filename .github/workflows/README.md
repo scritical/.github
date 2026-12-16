@@ -288,7 +288,7 @@ Each run edits the same comment, so the comment always shows the latest push.
 The counts run from the merge base of the PR to its head commit, like the "Files changed" tab.
 They leave out blank lines and files in languages cloc does not know.
 GitHub counts a modified line as one addition and one deletion, so its totals are the added plus modified lines and the removed plus modified lines.
-`pr_line_stats.py` at the root of this repository builds the table from the cloc report.
+`pr_line_stats.py` at the root of this repository runs cloc and builds the table.
 
 | Name         | Type   | Default | Description                                                                                                                                                                                                                                    |
 | :----------- | :----- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
