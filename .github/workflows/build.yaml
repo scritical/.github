@@ -79,7 +79,7 @@ jobs:
           BUILD_SCRIPT: ${{ inputs.BUILD_SCRIPT }}
         run: |
           docker exec \
-            -e CONFIG_FILE="${{ env.CONFIG_FILE }}" \
+            -e CONFIG_FILE="$CONFIG_FILE" \
             app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && /bin/bash $BUILD_SCRIPT"
 
       - name: Test
