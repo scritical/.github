@@ -23,7 +23,7 @@ jobs:
 
       - name: Run tests
         run: |
-          pip install pytest==9.0.3
+          pip install pytest==9.0.3 PyYAML==6.0.3
           python -m pytest tests
 
   depends-on:

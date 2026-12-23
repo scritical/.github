@@ -39,9 +39,29 @@ Shared composite actions used by workflows and repository CI files.
 | `BASHRC` | string | `/home/scriticaluser/.bashrc_scritical` | Bashrc for container environment |
 | `DOCKER_TAG` | string | n/a | Docker image tag to use |
 | `BW_ACCESS_TOKEN` | string | n/a | Bitwarden access token |
+| `DOCKERHUB_ORGANIZATION` | string | `""` | Docker Hub organization of the OIDC connection |
+| `DOCKERHUB_OIDC_CONNECTIONID` | string | `""` | ID of the Docker Hub OIDC connection. Empty logs in with the Bitwarden credentials |
 | `DOCKER_RUN_ARGS` | string | `""` | Extra arguments for `docker run`, such as `--runtime=nvidia --gpus all` on a GPU runner |
 
 The runner needs `bash`, `docker`, and `python3` on the host. The action reads the PR description with `python3` before it starts the container.
+
+#### Docker Hub login
+
+`docker-setup` logs in to Docker Hub through GitHub OpenID Connect (OIDC) when `DOCKERHUB_OIDC_CONNECTIONID` is set. Otherwise, it logs in with the Docker Hub credentials from Bitwarden. Each job shows a "Docker Hub login" notice that names the method, in the job log and on the summary page of the run.
+
+`build.yaml`, `build-gpu.yaml`, `build-docs.yaml`, `clang_tidy.yaml`, and `mypy.yaml` set `DOCKERHUB_ORGANIZATION` and `DOCKERHUB_OIDC_CONNECTIONID` from the GitHub Actions variables of the same names.
+
+The OIDC login fails unless the caller job grants these permissions:
+
+```yaml
+jobs:
+  build:
+    permissions:
+      contents: read
+      id-token: write
+    uses: scritical/.github/.github/workflows/build.yaml@main
+    secrets: inherit
+```
 
 #### Testing a repository PR against an unmerged docker change
 
