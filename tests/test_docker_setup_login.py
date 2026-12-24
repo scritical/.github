@@ -18,18 +18,25 @@ def load_yaml(relative_path: str) -> dict[str, Any]:
     return yaml.safe_load((REPO_ROOT / ".github" / relative_path).read_text())
 
 
-@pytest.mark.parametrize("workflow", ["build", "build-docs", "build-gpu", "clang_tidy", "mypy"])
-def test_docker_setup_calls_pass_the_oidc_variables(workflow: str) -> None:
-    calls = [
-        step["with"]
-        for job in load_yaml(f"workflows/{workflow}.yaml")["jobs"].values()
-        for step in job["steps"]
+def docker_setup_calls() -> list[Any]:
+    """Return the inputs of every docker-setup call, one pytest case per call."""
+    return [
+        pytest.param(step["with"], id=f"{path.stem}-{job_name}")
+        for path in sorted((REPO_ROOT / ".github" / "workflows").glob("*.y*ml"))
+        for job_name, job in yaml.safe_load(path.read_text())["jobs"].items()
+        for step in job.get("steps", [])
         if "/actions/docker-setup@" in step.get("uses", "")
     ]
-    assert calls
-    for inputs in calls:
-        assert inputs["DOCKERHUB_ORGANIZATION"] == "${{ vars.DOCKERHUB_ORGANIZATION }}"
-        assert inputs["DOCKERHUB_OIDC_CONNECTIONID"] == "${{ vars.DOCKERHUB_OIDC_CONNECTIONID }}"
+
+
+def test_docker_setup_calls_are_found() -> None:
+    assert docker_setup_calls()
+
+
+@pytest.mark.parametrize("inputs", docker_setup_calls())
+def test_docker_setup_calls_pass_the_oidc_variables(inputs: dict[str, str]) -> None:
+    assert inputs["DOCKERHUB_ORGANIZATION"] == "${{ vars.DOCKERHUB_ORGANIZATION }}"
+    assert inputs["DOCKERHUB_OIDC_CONNECTIONID"] == "${{ vars.DOCKERHUB_OIDC_CONNECTIONID }}"
 
 
 @pytest.mark.parametrize(
