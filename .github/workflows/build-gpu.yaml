@@ -70,15 +70,20 @@ jobs:
           DOCKER_TAG: ${{ inputs.DOCKER_TAG }}
 
       - name: Build
+        env:
+          CONFIG_FILE: ${{ inputs.CONFIG_FILE }}
+          BUILD_SCRIPT: ${{ inputs.BUILD_SCRIPT }}
         run: |
           docker exec \
-            -e CONFIG_FILE="${{ inputs.CONFIG_FILE }}" \
-            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && /bin/bash ${{ inputs.BUILD_SCRIPT }}"
+            -e CONFIG_FILE="$CONFIG_FILE" \
+            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && /bin/bash $BUILD_SCRIPT"
 
       - name: Copy the packed build out of the container
+        env:
+          BUILD_ARTIFACT: ${{ inputs.BUILD_ARTIFACT }}
         run: |
-          mkdir -p "$(dirname "${{ inputs.BUILD_ARTIFACT }}")"
-          docker cp "app:$DOCKER_WORKING_DIR/${{ inputs.BUILD_ARTIFACT }}" "${{ inputs.BUILD_ARTIFACT }}"
+          mkdir -p "$(dirname "$BUILD_ARTIFACT")"
+          docker cp "app:$DOCKER_WORKING_DIR/$BUILD_ARTIFACT" "$BUILD_ARTIFACT"
 
       # Default compression: gzip -1 shrinks the packed build by about 62% (764 MB to 286 MB).
       - name: Upload the packed build
@@ -112,7 +117,9 @@ jobs:
       # Download into the workspace before docker-setup, which copies the workspace into the container.
       - name: Find the directory of the packed build
         id: artifact
-        run: echo "dir=$(dirname "${{ inputs.BUILD_ARTIFACT }}")" >> "$GITHUB_OUTPUT"
+        env:
+          BUILD_ARTIFACT: ${{ inputs.BUILD_ARTIFACT }}
+        run: echo "dir=$(dirname "$BUILD_ARTIFACT")" >> "$GITHUB_OUTPUT"
 
       - name: Download the packed build
         uses: actions/download-artifact@v8
@@ -130,11 +137,15 @@ jobs:
           DOCKER_RUN_ARGS: --runtime=nvidia --gpus all
 
       - name: Test
+        env:
+          AGENT_NAME: ${{ runner.name }}
+          BUILD_REASON: ${{ github.event_name }}
+          TEST_SCRIPT: ${{ inputs.TEST_SCRIPT }}
         run: |
           docker exec \
-            -e AGENT_NAME="${{ runner.name }}" \
-            -e BUILD_REASON="${{ github.event_name }}" \
-            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && source ~/MPIOversubscribe.sh && /bin/bash ${{ inputs.TEST_SCRIPT }}"
+            -e AGENT_NAME="$AGENT_NAME" \
+            -e BUILD_REASON="$BUILD_REASON" \
+            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && source ~/MPIOversubscribe.sh && /bin/bash $TEST_SCRIPT"
 
       - name: Docker cleanup
         if: always()

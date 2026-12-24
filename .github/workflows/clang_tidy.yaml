@@ -41,10 +41,12 @@ jobs:
           DOCKER_TAG: ${{ inputs.DOCKER_TAG }}
 
       - name: clang-tidy on the changed lines
+        env:
+          SCRIPT: ${{ inputs.SCRIPT }}
         run: |
           docker exec \
             -e CLANG_TIDY_BASE=HEAD^1 \
-            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && /bin/bash ${{ inputs.SCRIPT }}"
+            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && /bin/bash $SCRIPT"
 
       - name: Docker cleanup
         if: always()

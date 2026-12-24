@@ -37,11 +37,14 @@ jobs:
           DOCKER_TAG: ${{ env.DOCKER_TAG }}
 
       - name: MyPy type checking
+        env:
+          PIP_INSTALL_FLAGS: ${{ inputs.PIP_INSTALL_FLAGS }}
+          PIP_INSTALL_TARGET: ${{ inputs.PIP_INSTALL_TARGET }}
         run: |
           docker exec \
             -e AGENT_NAME="${{ runner.name }}" \
             -e BUILD_REASON="${{ github.event_name }}" \
-            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && pip install ${{ inputs.PIP_INSTALL_FLAGS }} ${{ inputs.PIP_INSTALL_TARGET }} && mypy"
+            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && pip install $PIP_INSTALL_FLAGS $PIP_INSTALL_TARGET && mypy"
 
       - name: Docker cleanup
         uses: scritical/.github/.github/actions/docker-cleanup@main

@@ -77,18 +77,22 @@ jobs:
 
       - name: Build
         if: inputs.BUILD_SCRIPT != ''
+        env:
+          BUILD_SCRIPT: ${{ inputs.BUILD_SCRIPT }}
         run: |
           docker exec \
-            -e CONFIG_FILE="${{ env.CONFIG_FILE }}" \
-            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && /bin/bash ${{ inputs.BUILD_SCRIPT }}"
+            -e CONFIG_FILE="$CONFIG_FILE" \
+            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && /bin/bash $BUILD_SCRIPT"
 
       - name: Test
         if: inputs.TEST_SCRIPT != ''
+        env:
+          TEST_SCRIPT: ${{ inputs.TEST_SCRIPT }}
         run: |
           docker exec \
             -e AGENT_NAME="${{ runner.name }}" \
             -e BUILD_REASON="${{ github.event_name }}" \
-            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && source ~/MPIOversubscribe.sh && /bin/bash ${{ inputs.TEST_SCRIPT }}"
+            app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && source ~/MPIOversubscribe.sh && /bin/bash $TEST_SCRIPT"
 
       - name: Docker cleanup
         uses: scritical/.github/.github/actions/docker-cleanup@main
