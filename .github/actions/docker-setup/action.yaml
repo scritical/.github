@@ -1,6 +1,8 @@
 name: Docker setup
 
-description: Shared steps to prepare repo environment and start container.
+description: >-
+  Shared steps to prepare repo environment and start container.
+  When DOCKERHUB_OIDC_CONNECTIONID is set, the calling job must grant id-token: write and contents: read.
 
 inputs:
   SCRITICAL_HOMEDIR:
@@ -15,8 +17,17 @@ inputs:
     description: Docker image tag to use
     required: true
   BW_ACCESS_TOKEN:
-    description: Bitwarden machine account access token
-    required: true
+    description: Bitwarden machine account access token. Required when DOCKERHUB_OIDC_CONNECTIONID is empty.
+    required: false
+    default: ""
+  DOCKERHUB_ORGANIZATION:
+    description: Docker Hub organization of the OIDC connection. Required when DOCKERHUB_OIDC_CONNECTIONID is set.
+    required: false
+    default: ""
+  DOCKERHUB_OIDC_CONNECTIONID:
+    description: ID of the Docker Hub OIDC connection. When the ID is empty, the action logs in with the Bitwarden credentials.
+    required: false
+    default: ""
   DOCKER_RUN_ARGS:
     description: Extra arguments for docker run, such as "--runtime=nvidia --gpus all" on a GPU runner
     required: false
@@ -38,7 +49,38 @@ runs:
         echo "DOCKER_WORKING_DIR=$SCRITICAL_HOMEDIR_INPUT/repos/$REPO_NAME_INPUT" >> "$GITHUB_ENV"
         echo "DOCKER_MOUNT_DIR=$SCRITICAL_HOMEDIR_INPUT/mount/$REPO_NAME_INPUT" >> "$GITHUB_ENV"
 
+    - name: Check the OIDC login inputs
+      if: inputs.DOCKERHUB_OIDC_CONNECTIONID != ''
+      shell: bash
+      env:
+        DOCKERHUB_ORGANIZATION: ${{ inputs.DOCKERHUB_ORGANIZATION }}
+      run: |
+        if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]]; then
+          echo "::error title=Docker Hub login::The job that calls this workflow does not grant 'id-token: write', which the Docker Hub login through OIDC requires."
+          exit 1
+        fi
+        if [[ -z "$DOCKERHUB_ORGANIZATION" ]]; then
+          echo "::error title=Docker Hub login::DOCKERHUB_OIDC_CONNECTIONID is set, but DOCKERHUB_ORGANIZATION is empty. Set both variables."
+          exit 1
+        fi
+
+    - name: Report the Docker Hub login method
+      shell: bash
+      env:
+        LOGIN_METHOD: ${{ inputs.DOCKERHUB_OIDC_CONNECTIONID != '' && 'OIDC' || 'Bitwarden' }}
+      run: echo "::notice title=Docker Hub login::docker-setup logs in to Docker Hub with $LOGIN_METHOD"
+
+    - name: Login to Docker Hub with OIDC
+      if: inputs.DOCKERHUB_OIDC_CONNECTIONID != ''
+      # v4.8.0 is the first version whose OIDC token lasts one hour by default.
+      uses: docker/login-action@v4.8.0
+      env:
+        DOCKERHUB_OIDC_CONNECTIONID: ${{ inputs.DOCKERHUB_OIDC_CONNECTIONID }}
+      with:
+        username: ${{ inputs.DOCKERHUB_ORGANIZATION }}
+
     - name: Get Docker credentials from Bitwarden
+      if: inputs.DOCKERHUB_OIDC_CONNECTIONID == ''
       uses: bitwarden/sm-action@v3.0.1
       with:
         access_token: ${{ inputs.BW_ACCESS_TOKEN }}
@@ -47,7 +89,8 @@ runs:
           e172281c-7428-412c-a86c-b3f7010f81bd > DOCKER_OAT
 
     - name: Login to Docker Hub
-      uses: docker/login-action@v4
+      if: inputs.DOCKERHUB_OIDC_CONNECTIONID == ''
+      uses: docker/login-action@v4.8.0
       with:
         username: ${{ env.DOCKER_USERNAME }}
         password: ${{ env.DOCKER_OAT }}
