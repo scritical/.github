@@ -38,9 +38,9 @@ Shared composite actions used by workflows and repository CI files.
 | `SCRITICAL_HOMEDIR` | string | `/home/scriticaluser` | Base home directory for container paths |
 | `BASHRC` | string | `/home/scriticaluser/.bashrc_scritical` | Bashrc for container environment |
 | `DOCKER_TAG` | string | n/a | Docker image tag to use |
-| `BW_ACCESS_TOKEN` | string | n/a | Bitwarden access token |
-| `DOCKERHUB_ORGANIZATION` | string | `""` | Docker Hub organization of the OIDC connection |
-| `DOCKERHUB_OIDC_CONNECTIONID` | string | `""` | ID of the Docker Hub OIDC connection. Empty logs in with the Bitwarden credentials |
+| `BW_ACCESS_TOKEN` | string | `""` | Bitwarden access token. Required when `DOCKERHUB_OIDC_CONNECTIONID` is empty |
+| `DOCKERHUB_ORGANIZATION` | string | `""` | Docker Hub organization of the OIDC connection. Required when `DOCKERHUB_OIDC_CONNECTIONID` is set |
+| `DOCKERHUB_OIDC_CONNECTIONID` | string | `""` | ID of the Docker Hub OIDC connection. When the ID is empty, the action logs in with the Bitwarden credentials |
 | `DOCKER_RUN_ARGS` | string | `""` | Extra arguments for `docker run`, such as `--runtime=nvidia --gpus all` on a GPU runner |
 
 The runner needs `bash`, `docker`, and `python3` on the host. The action reads the PR description with `python3` before it starts the container.
@@ -62,6 +62,14 @@ jobs:
     uses: scritical/.github/.github/workflows/build.yaml@main
     secrets: inherit
 ```
+
+To change all repositories to the OIDC login:
+
+1. In Docker Hub, create an OIDC connection for the organization and copy its ID.
+2. Grant `contents: read` and `id-token: write` in every job that calls one of these five workflows.
+3. In the GitHub organization settings, create the Actions variables `DOCKERHUB_ORGANIZATION` and `DOCKERHUB_OIDC_CONNECTIONID` for all repositories. They are variables, not secrets, and the login requires both.
+
+After step 3, a job without `id-token: write` fails. To return all repositories to the Bitwarden login, delete `DOCKERHUB_OIDC_CONNECTIONID`.
 
 #### Testing a repository PR against an unmerged docker change
 
@@ -347,6 +355,9 @@ on:
 
 jobs:
   build:
+    permissions:
+      contents: read
+      id-token: write
     uses: scritical/.github/.github/workflows/build.yaml@main
     with:
       GCC_CONFIG: config/defaults/config.LINUX_GFORTRAN.mk # If necessary
@@ -390,6 +401,8 @@ testflo -v . -n 1
 In your organization settings, add the required secrets:
 - `BW_ACCESS_TOKEN` - Bitwarden access token
 
+The login to Docker Hub through OIDC also needs two Actions variables. See [Docker Hub login](#docker-hub-login).
+
 ---
 
 ## Complex Builds
@@ -399,6 +412,9 @@ For repositories requiring both real and complex builds:
 ```yaml
 jobs:
   build-real:
+    permissions:
+      contents: read
+      id-token: write
     uses: scritical/.github/.github/workflows/build.yaml@main
     with:
       GCC_CONFIG: config/defaults/config.LINUX_GFORTRAN.mk
@@ -407,6 +423,9 @@ jobs:
     secrets: inherit
 
   build-complex:
+    permissions:
+      contents: read
+      id-token: write
     uses: scritical/.github/.github/workflows/build.yaml@main
     with:
       GCC_CONFIG: config/defaults/config.LINUX_GFORTRAN.mk
