@@ -10,6 +10,10 @@ inputs:
     description: Space-separated DVC targets to pull; empty pulls everything.
     required: false
     default: ""
+  DIRECTORIES:
+    description: Space-separated directories that each have a .dvc/config file. A directory without the file is skipped. The default is the repository root.
+    required: false
+    default: "."
 
 runs:
   using: composite
@@ -47,14 +51,25 @@ runs:
 
     - name: Remove 'profile' section from dvc config file
       shell: bash
+      env:
+        DIRECTORIES: ${{ inputs.DIRECTORIES }}
       run: |
-        sed -i '/profile/d' .dvc/config
+        for directory in $DIRECTORIES; do
+          if [ "$directory" = . ] || [ -f "$directory/.dvc/config" ]; then
+            sed -i '/profile/d' "$directory/.dvc/config"
+          fi
+        done
 
     - name: Pull files
       shell: bash
       env:
         DVC_TARGETS: ${{ inputs.DVC_TARGETS }}
+        DIRECTORIES: ${{ inputs.DIRECTORIES }}
       run: |
         # Unquoted on purpose: a space-separated list of targets; empty pulls everything.
-        dvc pull $DVC_TARGETS
+        for directory in $DIRECTORIES; do
+          if [ "$directory" = . ] || [ -f "$directory/.dvc/config" ]; then
+            (cd "$directory" && dvc pull $DVC_TARGETS)
+          fi
+        done
 
