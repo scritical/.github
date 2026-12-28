@@ -26,6 +26,8 @@ jobs:
           java-version: 21
 
       - name: Install and run Tapenade
+        env:
+          TAPENADE_SCRIPT: ${{ inputs.TAPENADE_SCRIPT }}
         run: |
           # Download Tapenade 3.16 (tapenade_3.16-v2-723-ge8da61555.tar)
           TAPENADE_URL="https://gitlab.inria.fr/tapenade/tapenade/-/package_files/112870/download"
@@ -36,7 +38,7 @@ jobs:
 
           # Run Tapenade
           touch config.mk  # empty config file to make "make" happy
-          bash ${{ inputs.TAPENADE_SCRIPT }}
+          bash "$TAPENADE_SCRIPT"
 
       - name: Check for changes
         run: |

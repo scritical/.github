@@ -64,30 +64,40 @@ jobs:
 
       - name: Build inside container
         if: inputs.BUILD_SCRIPT != ''
+        env:
+          BUILD_SCRIPT: ${{ inputs.BUILD_SCRIPT }}
         run: |
-          docker exec app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && /bin/bash ${{ inputs.BUILD_SCRIPT }}"
+          docker exec app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && /bin/bash $BUILD_SCRIPT"
 
       - name: Pip install current source
         if: inputs.PIP_INSTALL_FLAGS != ''
+        env:
+          PIP_INSTALL_FLAGS: ${{ inputs.PIP_INSTALL_FLAGS }}
         run: |
-          docker exec app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && pip install ${{ inputs.PIP_INSTALL_FLAGS }} ."
+          docker exec app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR && pip install $PIP_INSTALL_FLAGS ."
 
       - name: Build docs inside container
         # Defer to the repo's own `make html`. The Makefile owns tool choice
         # (Sphinx, mkdocs, ...) and any tool-specific flags. By convention
         # the Makefile must emit to `_build/html/`.
+        env:
+          DOCS_SRC: ${{ inputs.DOCS_SRC }}
         run: |
-          docker exec app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR/${{ inputs.DOCS_SRC }} && pip install -r requirements.txt && make html"
+          docker exec app /bin/bash -c ". $BASHRC && cd $DOCKER_WORKING_DIR/$DOCS_SRC && pip install -r requirements.txt && make html"
 
       - name: Copy rendered HTML out of container
+        env:
+          DOCS_SRC: ${{ inputs.DOCS_SRC }}
         run: |
           rm -rf ./_html
-          docker cp "app:$DOCKER_WORKING_DIR/${{ inputs.DOCS_SRC }}/_build/html" ./_html
+          docker cp "app:$DOCKER_WORKING_DIR/$DOCS_SRC/_build/html" ./_html
 
       - name: Validate PROJECT_ID when publishing
         if: inputs.PUBLISH
+        env:
+          PROJECT_ID: ${{ inputs.PROJECT_ID }}
         run: |
-          if [ -z "${{ inputs.PROJECT_ID }}" ]; then
+          if [ -z "$PROJECT_ID" ]; then
             echo "::error::PROJECT_ID is required when PUBLISH=true"
             exit 1
           fi

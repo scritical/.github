@@ -27,14 +27,16 @@ runs:
   steps:
     - name: Set repo environment variables
       shell: bash
+      env:
+        SCRITICAL_HOMEDIR_INPUT: ${{ inputs.SCRITICAL_HOMEDIR }}
+        BASHRC_INPUT: ${{ inputs.BASHRC }}
+        REPO_NAME_INPUT: ${{ github.event.repository.name }}
       run: |
-        scritical_homedir="${{ inputs.SCRITICAL_HOMEDIR }}"
-        echo "SCRITICAL_HOMEDIR=$scritical_homedir" >> "$GITHUB_ENV"
-        echo "BASHRC=${{ inputs.BASHRC }}" >> "$GITHUB_ENV"
-        repo_name="${{ github.event.repository.name }}"
-        echo "REPO_NAME=$repo_name" >> "$GITHUB_ENV"
-        echo "DOCKER_WORKING_DIR=$scritical_homedir/repos/$repo_name" >> "$GITHUB_ENV"
-        echo "DOCKER_MOUNT_DIR=$scritical_homedir/mount/$repo_name" >> "$GITHUB_ENV"
+        echo "SCRITICAL_HOMEDIR=$SCRITICAL_HOMEDIR_INPUT" >> "$GITHUB_ENV"
+        echo "BASHRC=$BASHRC_INPUT" >> "$GITHUB_ENV"
+        echo "REPO_NAME=$REPO_NAME_INPUT" >> "$GITHUB_ENV"
+        echo "DOCKER_WORKING_DIR=$SCRITICAL_HOMEDIR_INPUT/repos/$REPO_NAME_INPUT" >> "$GITHUB_ENV"
+        echo "DOCKER_MOUNT_DIR=$SCRITICAL_HOMEDIR_INPUT/mount/$REPO_NAME_INPUT" >> "$GITHUB_ENV"
 
     - name: Get Docker credentials from Bitwarden
       uses: bitwarden/sm-action@v3.0.1
@@ -64,8 +66,9 @@ runs:
       shell: bash
       env:
         IMAGE: ${{ steps.image.outputs.image }}
+        DOCKER_RUN_ARGS_INPUT: ${{ inputs.DOCKER_RUN_ARGS }}
       run: |
-        docker run -t -d --name app --shm-size=2g ${{ inputs.DOCKER_RUN_ARGS }} \
+        docker run -t -d --name app --shm-size=2g $DOCKER_RUN_ARGS_INPUT \
           --mount "type=bind,src=${{ github.workspace }},target=${{ env.DOCKER_MOUNT_DIR }}" \
           "$IMAGE" /bin/bash
 

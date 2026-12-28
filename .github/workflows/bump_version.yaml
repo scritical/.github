@@ -3,7 +3,10 @@ on:
   workflow_call:
 
 jobs:
+  # The closed event also fires for a PR closed without merging. Skipping the title check then skips the whole run;
+  # the check would fail on a title without a keyword, and there is nothing to tag.
   extract_version_bump:
+    if: github.event.pull_request.merged == true
     uses: scritical/.github/.github/workflows/extract_version_bump.yaml@main
 
   bump_version:
